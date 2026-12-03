@@ -1,0 +1,2631 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LLM Playground — Real Groq API Teaching Tool</title>
+  <style>
+    /* =========================================================================
+       1. DESIGN TOKENS & THEME (Light default + Dark via prefers-color-scheme)
+       ========================================================================= */
+    :root {
+      --bg-app: #f4f6f9;
+      --bg-surface: #ffffff;
+      --bg-subtle: #eef1f6;
+      --bg-code: #f1f4f9;
+      --bg-user-bubble: #1d4ed8;
+      --text-user-bubble: #ffffff;
+      --bg-error: #fef2f2;
+      --border-error: #fecaca;
+      --text-error: #991b1b;
+      --bg-warning: #fffbeb;
+      --border-warning: #fde68a;
+      --text-warning: #92400e;
+      --text-primary: #111827;
+      --text-secondary: #4b5563;
+      --text-muted: #6b7280;
+      --border-color: #d1d5db;
+      --border-subtle: #e5e7eb;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --accent-soft: #eff6ff;
+      --green: #16a34a;
+      --green-soft: #dcfce7;
+      --green-text: #166534;
+      --amber: #d97706;
+      --amber-soft: #fef3c7;
+      --purple: #7c3aed;
+      --purple-soft: #ede9fe;
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+      --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.08);
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg-app: #0b0f17;
+        --bg-surface: #111827;
+        --bg-subtle: #1f2937;
+        --bg-code: #0d1320;
+        --bg-user-bubble: #2563eb;
+        --text-user-bubble: #ffffff;
+        --bg-error: #2a1215;
+        --border-error: #7f1d1d;
+        --text-error: #fca5a5;
+        --bg-warning: #271f0b;
+        --border-warning: #78350f;
+        --text-warning: #fcd34d;
+        --text-primary: #f3f4f6;
+        --text-secondary: #d1d5db;
+        --text-muted: #9ca3af;
+        --border-color: #374151;
+        --border-subtle: #1f2937;
+        --accent: #3b82f6;
+        --accent-hover: #60a5fa;
+        --accent-soft: #172554;
+        --green: #22c55e;
+        --green-soft: #052e16;
+        --green-text: #86efac;
+        --amber: #f59e0b;
+        --amber-soft: #2e1d05;
+        --purple: #a78bfa;
+        --purple-soft: #2e1065;
+        --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+        --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.45);
+      }
+    }
+
+    /* =========================================================================
+       2. RESET & BASE LAYOUT
+       ========================================================================= */
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      color: var(--text-primary);
+      background: var(--bg-app);
+    }
+
+    .app-shell {
+      display: grid;
+      grid-template-columns: 330px minmax(0, 1fr);
+      min-height: 100vh;
+      max-width: 1600px;
+      margin: 0 auto;
+    }
+
+    /* =========================================================================
+       3. LEFT SIDEBAR (Settings)
+       ========================================================================= */
+    .sidebar {
+      background: var(--bg-surface);
+      border-right: 1px solid var(--border-subtle);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+    }
+
+    .brand-header {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .brand-title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .brand-title {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .live-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--bg-subtle);
+      color: var(--text-muted);
+      border: 1px solid var(--border-color);
+      width: fit-content;
+    }
+
+    .live-badge.is-live {
+      background: var(--green-soft);
+      color: var(--green-text);
+      border-color: transparent;
+    }
+
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .control-label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    label, .control-label {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .value-pill {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: var(--bg-subtle);
+      color: var(--text-primary);
+    }
+
+    .model-badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    input[type="text"],
+    input[type="password"],
+    input[type="number"],
+    select,
+    textarea {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-color);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 13px;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    input:focus, select:focus, textarea:focus, button:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+
+    input:disabled, select:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+      background: var(--bg-subtle);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .inline-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .inline-row > select,
+    .inline-row > input[type="range"] {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .checkbox-row input[type="checkbox"] {
+      width: 15px;
+      height: 15px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .hint-text {
+      margin: 0;
+      font-size: 12px;
+      line-height: 1.4;
+      color: var(--text-muted);
+    }
+
+    .hint-warning {
+      margin: 2px 0 0;
+      padding: 6px 8px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-warning);
+      border: 1px solid var(--border-warning);
+      color: var(--text-warning);
+      font-size: 12px;
+      line-height: 1.35;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 7px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-color);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s, border-color 0.15s, opacity 0.15s;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: var(--bg-subtle);
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .btn-danger {
+      background: #dc2626;
+      border-color: #dc2626;
+      color: #ffffff;
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background: #b91c1c;
+    }
+
+    .btn-sm {
+      padding: 4px 9px;
+      font-size: 12px;
+    }
+
+    .mobile-settings-toggle {
+      display: none;
+    }
+
+    /* =========================================================================
+       4. RIGHT MAIN AREA (Chat + Prompt Analysis + Metrics)
+       ========================================================================= */
+    .main-area {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 340px;
+      gap: 16px;
+      padding: 18px;
+      align-items: start;
+    }
+
+    .chat-column {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-height: calc(100vh - 36px);
+    }
+
+    .stateless-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 10px 14px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-sm);
+      font-size: 12.5px;
+      color: var(--text-secondary);
+    }
+
+    .compare-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .compare-temps {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+    }
+
+    .compare-temps input[type="number"] {
+      width: 62px;
+      padding: 3px 6px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+
+    /* Chat messages list */
+    .chat-messages {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      min-height: 340px;
+      max-height: 60vh;
+      overflow-y: auto;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .empty-chat {
+      margin: auto;
+      text-align: center;
+      max-width: 440px;
+      color: var(--text-muted);
+      padding: 24px 12px;
+    }
+
+    .empty-chat h2 {
+      margin: 0 0 6px;
+      font-size: 16px;
+      color: var(--text-primary);
+    }
+
+    .msg-row {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .msg-row.user-row {
+      align-items: flex-end;
+    }
+
+    .user-bubble {
+      max-width: 82%;
+      background: var(--bg-user-bubble);
+      color: var(--text-user-bubble);
+      padding: 10px 14px;
+      border-radius: 14px 14px 4px 14px;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-size: 13.5px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .assistant-card {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .compare-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .compare-tag-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .error-card {
+      background: var(--bg-error);
+      border: 1px solid var(--border-error);
+      color: var(--text-error);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      font-size: 13px;
+    }
+
+    .error-card strong {
+      display: block;
+      margin-bottom: 4px;
+    }
+
+    /* Thinking & Request details */
+    details.collapsible-box {
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-sm);
+      background: var(--bg-surface);
+      padding: 6px 10px;
+      font-size: 12.5px;
+    }
+
+    details.collapsible-box > summary {
+      cursor: pointer;
+      font-weight: 600;
+      color: var(--text-secondary);
+      user-select: none;
+    }
+
+    .thinking-content {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      white-space: pre-wrap;
+      font-size: 12.5px;
+      max-height: 240px;
+      overflow-y: auto;
+    }
+
+    .request-summary-line {
+      margin-top: 8px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    .json-pre {
+      margin: 6px 0 0;
+      padding: 10px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-code);
+      border: 1px solid var(--border-subtle);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      line-height: 1.45;
+      overflow-x: auto;
+      max-height: 260px;
+      color: var(--text-primary);
+    }
+
+    /* Assistant rendered markdown */
+    .assistant-body {
+      font-size: 13.5px;
+      line-height: 1.55;
+      word-break: break-word;
+    }
+
+    .assistant-body p {
+      margin: 0 0 8px;
+    }
+
+    .assistant-body p:last-child {
+      margin-bottom: 0;
+    }
+
+    .assistant-body pre {
+      background: var(--bg-code);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-sm);
+      padding: 10px;
+      overflow-x: auto;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      margin: 8px 0;
+    }
+
+    .assistant-body code {
+      font-family: var(--font-mono);
+      font-size: 0.92em;
+      background: var(--bg-code);
+      padding: 1px 4px;
+      border-radius: 4px;
+    }
+
+    .assistant-body pre code {
+      background: transparent;
+      padding: 0;
+    }
+
+    .assistant-body ul, .assistant-body ol {
+      margin: 6px 0;
+      padding-left: 20px;
+    }
+
+    .assistant-body h3, .assistant-body h4 {
+      margin: 8px 0 4px;
+      font-size: 14px;
+    }
+
+    .streaming-cursor {
+      display: inline-block;
+      width: 7px;
+      height: 14px;
+      margin-left: 2px;
+      vertical-align: text-bottom;
+      background: var(--accent);
+      animation: blink-cursor 0.9s steps(1) infinite;
+    }
+
+    @keyframes blink-cursor {
+      0%, 50% { opacity: 1; }
+      51%, 100% { opacity: 0; }
+    }
+
+    .msg-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      padding-top: 4px;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    /* Composer */
+    .composer-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 14px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .preset-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .preset-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-right: 4px;
+    }
+
+    .composer-textarea {
+      min-height: 120px;
+      resize: vertical;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      line-height: 1.45;
+    }
+
+    .composer-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .key-reminder {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--amber);
+    }
+
+    .shortcut-hint {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* =========================================================================
+       5. INSIGHTS COLUMN (Prompt Analysis + Speed + Token Usage)
+       ========================================================================= */
+    .insights-column {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .panel-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 14px 16px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .panel-title {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .shot-banner {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      padding: 10px 12px;
+      border-radius: var(--radius-md);
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .shot-banner.is-few {
+      background: var(--green-soft);
+      color: var(--green-text);
+    }
+
+    .shot-banner.is-one {
+      background: var(--amber-soft);
+      color: var(--amber);
+    }
+
+    .shot-label {
+      font-size: 17px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+    }
+
+    .shot-count {
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .analysis-subtitle {
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .rule-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .rule-item {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .rule-item.matched {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .rule-mark {
+      display: inline-block;
+      width: 16px;
+      font-weight: 700;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .rule-item.matched .rule-mark {
+      color: var(--green);
+    }
+
+    .rule-count {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      padding: 0 6px;
+      border-radius: 999px;
+      background: var(--bg-subtle);
+      color: var(--text-secondary);
+      flex-shrink: 0;
+    }
+
+    .tooltip-trigger {
+      position: relative;
+      border-bottom: 1px dotted var(--text-muted);
+      cursor: help;
+    }
+
+    .tooltip-trigger:hover::after,
+    .tooltip-trigger:focus-visible::after {
+      content: attr(data-tooltip);
+      position: absolute;
+      left: 0;
+      bottom: calc(100% + 6px);
+      width: 240px;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      background: var(--text-primary);
+      color: var(--bg-surface);
+      font-size: 11.5px;
+      font-weight: 400;
+      line-height: 1.4;
+      z-index: 20;
+      box-shadow: var(--shadow-md);
+      pointer-events: none;
+    }
+
+    .metric-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .metric-box {
+      background: var(--bg-subtle);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+    }
+
+    .metric-box.full-span {
+      grid-column: 1 / -1;
+    }
+
+    .metric-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      display: block;
+    }
+
+    .metric-value {
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .sparkline-wrap {
+      margin-top: 4px;
+      background: var(--bg-subtle);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+    }
+
+    .sparkline-legend {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .legend-dots {
+      display: flex;
+      gap: 10px;
+    }
+
+    .legend-dot {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .dot-swatch {
+      width: 8px;
+      height: 8px;
+      border-radius: 2px;
+      display: inline-block;
+    }
+
+    /* =========================================================================
+       6. MODAL (View Code)
+       ========================================================================= */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-dialog {
+      width: min(760px, 100%);
+      max-height: 88vh;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-md);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .modal-header h2 {
+      margin: 0;
+      font-size: 16px;
+    }
+
+    .modal-tabs {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 18px;
+      border-bottom: 1px solid var(--border-subtle);
+      background: var(--bg-subtle);
+      gap: 8px;
+    }
+
+    .tab-group {
+      display: flex;
+      gap: 6px;
+    }
+
+    .tab-btn {
+      padding: 5px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-secondary);
+      font-weight: 600;
+      font-size: 12.5px;
+      cursor: pointer;
+    }
+
+    .tab-btn.active {
+      background: var(--bg-surface);
+      border-color: var(--border-color);
+      color: var(--text-primary);
+    }
+
+    .modal-body {
+      padding: 16px 18px;
+      overflow-y: auto;
+    }
+
+    /* =========================================================================
+       7. RESPONSIVE DESIGN (Tablet & Mobile)
+       ========================================================================= */
+    @media (max-width: 1180px) {
+      .main-area {
+        grid-template-columns: 1fr;
+      }
+      .chat-messages {
+        max-height: 50vh;
+      }
+    }
+
+    @media (max-width: 820px) {
+      .app-shell {
+        grid-template-columns: 1fr;
+      }
+      .sidebar {
+        position: static;
+        height: auto;
+        border-right: none;
+        border-bottom: 1px solid var(--border-subtle);
+      }
+      .mobile-settings-toggle {
+        display: inline-flex;
+      }
+      .sidebar.is-collapsed .sidebar-body {
+        display: none;
+      }
+      .compare-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .sidebar-body {
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- =======================================================================
+         LEFT SIDEBAR: Settings & API Configuration
+         ======================================================================= -->
+    <aside class="sidebar" id="sidebar" aria-label="Model and API settings">
+      <div class="brand-header">
+        <div class="brand-title-row">
+          <h1 class="brand-title">LLM Playground</h1>
+          <button
+            type="button"
+            class="btn btn-sm mobile-settings-toggle"
+            id="mobileSettingsToggle"
+            aria-expanded="true"
+            aria-controls="sidebarBody"
+          >Hide settings</button>
+        </div>
+        <div class="live-badge" id="liveBadge" aria-live="polite">
+          ○ Enter API key below
+        </div>
+      </div>
+
+      <div class="sidebar-body" id="sidebarBody">
+        <!-- 1. API Key -->
+        <div class="control-group">
+          <div class="control-label-row">
+            <label for="apiKeyInput">Groq API Key</label>
+            <button type="button" class="btn btn-sm" id="clearKeyBtn" aria-label="Clear Groq API key">Clear key</button>
+          </div>
+          <input
+            type="password"
+            id="apiKeyInput"
+            placeholder="gsk_..."
+            autocomplete="off"
+            spellcheck="false"
+            aria-label="Groq API Key"
+          />
+          <label class="checkbox-row">
+            <input type="checkbox" id="rememberKeyCheckbox" aria-label="Remember key in this tab" />
+            <span>Remember key in this tab</span>
+          </label>
+          <p class="hint-text">Your key stays in this browser and is sent nowhere except Groq.</p>
+        </div>
+
+        <!-- 2. Model Dropdown + View Code -->
+        <div class="control-group">
+          <div class="control-label-row">
+            <label for="modelSelect">Model</label>
+            <span class="model-badge" id="modelCountBadge">Default list</span>
+          </div>
+          <div class="inline-row">
+            <select id="modelSelect" aria-label="Select Groq model"></select>
+            <button type="button" class="btn" id="viewCodeBtn" aria-label="View request code">View code</button>
+          </div>
+        </div>
+
+        <!-- 3. Temperature -->
+        <div class="control-group">
+          <div class="control-label-row">
+            <label for="tempSlider">Temperature</label>
+            <span class="value-pill" id="tempValue">0.7</span>
+          </div>
+          <input
+            type="range"
+            id="tempSlider"
+            min="0"
+            max="2"
+            step="0.1"
+            value="0.7"
+            aria-label="Sampling temperature"
+          />
+          <p class="hint-warning" id="highTempHint" hidden>
+            High temperature = more random output; try 0 for deterministic results
+          </p>
+        </div>
+
+        <!-- 4. Max Tokens -->
+        <div class="control-group">
+          <div class="control-label-row">
+            <label for="maxTokensInput">Max tokens</label>
+            <span class="value-pill" id="maxTokensBadge">1000</span>
+          </div>
+          <div class="inline-row">
+            <input
+              type="range"
+              id="maxTokensSlider"
+              min="50"
+              max="4000"
+              step="50"
+              value="1000"
+              aria-label="Max tokens slider"
+            />
+            <input
+              type="number"
+              id="maxTokensInput"
+              min="50"
+              max="4000"
+              step="1"
+              value="1000"
+              style="width: 82px;"
+              aria-label="Max tokens number"
+            />
+          </div>
+          <p class="hint-text">
+            Free-tier accounts are capped on tokens per minute, so keep this small.
+            On reasoning models this budget INCLUDES the thinking tokens.
+          </p>
+        </div>
+
+        <!-- 5. Stop Sequences -->
+        <div class="control-group">
+          <label for="stopSeqInput">Stop sequences (comma separated, max 4)</label>
+          <input
+            type="text"
+            id="stopSeqInput"
+            placeholder="e.g. END, ###, \n\n"
+            aria-label="Stop sequences"
+          />
+          <p class="hint-text" id="stopSeqHint">Only sent when not empty.</p>
+        </div>
+
+        <!-- 6. Web Search Toggle (GPT-OSS only) -->
+        <div class="control-group">
+          <label class="checkbox-row" for="webSearchToggle">
+            <input type="checkbox" id="webSearchToggle" disabled aria-label="Enable web search" />
+            <span>Web search (<code>browser_search</code>)</span>
+          </label>
+          <p class="hint-text" id="webSearchHint">This model has no web search</p>
+        </div>
+
+        <!-- 7. Reasoning Control -->
+        <div class="control-group">
+          <label for="reasoningSelect">Reasoning mode</label>
+          <select id="reasoningSelect" disabled aria-label="Reasoning effort">
+            <option value="off">off</option>
+            <option value="low">low</option>
+            <option value="medium" selected>medium</option>
+            <option value="high">high</option>
+          </select>
+          <p class="hint-text" id="reasoningHint">This model has no reasoning mode</p>
+        </div>
+
+        <!-- 8. Reset Conversation -->
+        <div class="control-group" style="padding-top: 6px; border-top: 1px solid var(--border-subtle);">
+          <button type="button" class="btn" id="resetChatBtn" aria-label="Reset conversation">
+            Reset conversation
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- =======================================================================
+         RIGHT MAIN AREA: Chat Column + Insights Column
+         ======================================================================= -->
+    <main class="main-area">
+      <!-- Chat & Composer -->
+      <section class="chat-column" aria-label="Chat conversation">
+        <div class="stateless-banner">
+          <span>
+            <strong>Stateless API:</strong> The whole message history is re-sent on every request.
+          </span>
+          <div class="compare-controls">
+            <label class="checkbox-row" for="compareToggle">
+              <input type="checkbox" id="compareToggle" aria-label="Compare two temperatures side by side" />
+              <span>Compare</span>
+            </label>
+            <div class="compare-temps" id="compareTempsBox" hidden>
+              <label for="compareTempA">A:</label>
+              <input type="number" id="compareTempA" min="0" max="2" step="0.1" value="0.2" aria-label="Compare temperature A" />
+              <label for="compareTempB">B:</label>
+              <input type="number" id="compareTempB" min="0" max="2" step="0.1" value="1.4" aria-label="Compare temperature B" />
+            </div>
+          </div>
+        </div>
+
+        <div class="chat-messages" id="chatMessages" aria-live="polite">
+          <div class="empty-chat" id="emptyChatState">
+            <h2>Ready to explore real LLM API calls</h2>
+            <p>
+              Paste your Groq API key on the left, inspect the live Prompt Analysis on the right,
+              and press <strong>Submit</strong> (or <code>Ctrl/Cmd+Enter</code>) to stream a response.
+            </p>
+          </div>
+        </div>
+
+        <form class="composer-card" id="composerForm">
+          <div class="preset-row" role="group" aria-label="Prompt presets">
+            <span class="preset-label">Presets:</span>
+            <button type="button" class="btn btn-sm preset-btn" data-preset="fewShot">Few-shot</button>
+            <button type="button" class="btn btn-sm preset-btn" data-preset="cot">Chain-of-thought</button>
+            <button type="button" class="btn btn-sm preset-btn" data-preset="role">Role prompt</button>
+            <button type="button" class="btn btn-sm preset-btn" data-preset="tempTest">Temperature test</button>
+          </div>
+
+          <textarea
+            id="promptInput"
+            class="composer-textarea"
+            placeholder="Write a prompt here..."
+            aria-label="Prompt input"
+          ></textarea>
+
+          <div class="composer-actions">
+            <div>
+              <div class="key-reminder" id="keyReminder">
+                Paste your Groq API key in the left column first.
+              </div>
+              <div class="shortcut-hint">
+                <code>Ctrl+Enter</code> / <code>Cmd+Enter</code> to submit · <code>Esc</code> to stop
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary" id="submitBtn">Submit</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Prompt Analysis & Metrics -->
+      <aside class="insights-column" aria-label="Prompt analysis and response metrics">
+        <!-- Prompt Analysis Panel -->
+        <section class="panel-card" aria-label="Prompt analysis">
+          <h2 class="panel-title">Prompt analysis</h2>
+          <p class="hint-text" id="analysisSourceNote" hidden>
+            Prompt box is empty — showing the prompt you last sent.
+          </p>
+          <div class="shot-banner" id="shotBanner">
+            <span class="shot-label" id="shotLabel">ZERO-SHOT</span>
+            <span class="shot-count" id="shotCount">0 examples</span>
+          </div>
+
+          <div class="analysis-subtitle">Example rules (largest single match)</div>
+          <ul class="rule-list" id="exampleRulesList"></ul>
+
+          <div class="analysis-subtitle">Prompting techniques</div>
+          <ul class="rule-list" id="techniqueList"></ul>
+        </section>
+
+        <!-- Speed Panel -->
+        <section class="panel-card" aria-label="Speed metrics">
+          <h2 class="panel-title">Speed (last reply)</h2>
+          <div class="metric-grid">
+            <div class="metric-box">
+              <span class="metric-label">First answer token</span>
+              <span class="metric-value" id="metricTtft">—</span>
+            </div>
+            <div class="metric-box">
+              <span class="metric-label">Total time</span>
+              <span class="metric-value" id="metricTotalTime">—</span>
+            </div>
+            <div class="metric-box full-span">
+              <span class="metric-label">Output speed</span>
+              <span class="metric-value" id="metricTps">—</span>
+            </div>
+          </div>
+          <p class="hint-text">Web search and thinking both delay the first token.</p>
+        </section>
+
+        <!-- Token Usage Panel -->
+        <section class="panel-card" aria-label="Token usage metrics">
+          <h2 class="panel-title">Token usage</h2>
+          <div class="metric-grid">
+            <div class="metric-box">
+              <span class="metric-label">Input tokens</span>
+              <span class="metric-value" id="metricInputTokens">—</span>
+            </div>
+            <div class="metric-box">
+              <span class="metric-label">Reasoning tokens</span>
+              <span class="metric-value" id="metricReasoningTokens">not reported</span>
+            </div>
+            <div class="metric-box">
+              <span class="metric-label">Output tokens</span>
+              <span class="metric-value" id="metricOutputTokens">—</span>
+            </div>
+            <div class="metric-box">
+              <span class="metric-label">Total</span>
+              <span class="metric-value" id="metricTotalTokens">—</span>
+            </div>
+            <div class="metric-box full-span">
+              <span class="metric-label">Tokens left this minute</span>
+              <span class="metric-value" id="metricRemainingTokens">not reported</span>
+            </div>
+            <div class="metric-box">
+              <span class="metric-label">Token limit / min</span>
+              <span class="metric-value" id="metricLimitTokens">not reported</span>
+            </div>
+            <div class="metric-box">
+              <span class="metric-label">Resets in</span>
+              <span class="metric-value" id="metricResetTokens">not reported</span>
+            </div>
+          </div>
+
+          <div class="sparkline-wrap" id="tokenChartWrap">
+            <div class="sparkline-legend">
+              <span>Tokens per turn</span>
+              <span class="legend-dots">
+                <span class="legend-dot"><span class="dot-swatch" style="background: var(--accent);"></span>Input</span>
+                <span class="legend-dot"><span class="dot-swatch" style="background: var(--green);"></span>Output</span>
+              </span>
+            </div>
+            <div id="tokenChartArea">
+              <p class="hint-text">Send a prompt to see input vs. output growth across turns.</p>
+            </div>
+          </div>
+
+          <p class="hint-text">
+            Input grows every turn because the entire conversation is re-sent on each request — the API remembers nothing.
+          </p>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <!-- =========================================================================
+       CODE MODAL (cURL / Python / JavaScript)
+       ========================================================================= -->
+  <div class="modal-backdrop" id="codeModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="codeModalTitle">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h2 id="codeModalTitle">Current API Request Code</h2>
+        <button type="button" class="btn btn-sm" id="closeCodeModalBtn" aria-label="Close code modal">Close</button>
+      </div>
+      <div class="modal-tabs">
+        <div class="tab-group" role="tablist" aria-label="Code language tabs">
+          <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-lang="curl">cURL</button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-lang="python">Python</button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-lang="javascript">JavaScript</button>
+        </div>
+        <button type="button" class="btn btn-sm btn-primary" id="copyCodeModalBtn">Copy code</button>
+      </div>
+      <div class="modal-body">
+        <p class="hint-text" style="margin-bottom: 8px;">
+          Uses <code>$GROQ_API_KEY</code> placeholder so your real key is never exposed.
+        </p>
+        <pre class="json-pre" id="codeModalContent" style="max-height: 55vh;"></pre>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      /* =======================================================================
+         1. CONSTANTS, FALLBACK MODELS & PROMPT PRESETS
+         ======================================================================= */
+      const GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions";
+      const GROQ_MODELS_URL = "https://api.groq.com/openai/v1/models";
+      const SESSION_KEY_STORAGE = "groq_playground_api_key";
+
+      const FALLBACK_MODELS = [
+        { id: "llama-3.3-70b-versatile" },
+        { id: "llama-3.1-8b-instant" },
+        { id: "openai/gpt-oss-120b" },
+        { id: "openai/gpt-oss-20b" },
+        { id: "qwen/qwen3-32b" },
+        { id: "deepseek-r1-distill-llama-70b" },
+        { id: "meta-llama/llama-4-scout-17b-16e-instruct" },
+        { id: "gemma2-9b-it" }
+      ];
+
+      const PRESETS = {
+        fewShot: `Classify the sentiment of each product review as positive, negative, or neutral.
+
+Review: "The battery lasts all weekend and charges super fast."
+Sentiment: positive
+
+Review: "Stopped working after three days and support never replied."
+Sentiment: negative
+
+Review: "It arrived on Tuesday in a standard cardboard box."
+Sentiment: neutral
+
+Review: "Lightweight design, though the fan gets loud during video calls."
+Sentiment:`,
+        cot: `Solve this puzzle step by step. Show your reasoning clearly before giving the final answer.
+
+A snail is at the bottom of a 12-meter well. Each day it climbs up 3 meters, and each night it slips back 2 meters. On which day does the snail reach the top of the well?`,
+        role: `You are a senior database architect reviewing a startup's schema.
+Explain the top 3 indexing mistakes developers make in PostgreSQL.
+Format: numbered bullet list.
+Do not include SQL code longer than 2 lines, and avoid generic textbook definitions.`,
+        tempTest: `Invent 5 original names for a cozy coffee shop on Mars, and write a one-sentence slogan for each.`
+      };
+
+      const EXAMPLE_RULES = [
+        { id: "inputOutput", label: "Input: / Output: pairs with an answer" },
+        { id: "qa", label: "Q: / A: pairs with an answer" },
+        { id: "otherPairs", label: "Other labelled pairs (e.g. Review: / Sentiment:)" },
+        { id: "arrowLines", label: "Lines with text on both sides of -> or =>" },
+        { id: "quotedPairs", label: 'Quoted pairs like "x" -> "y"' },
+        { id: "blocks", label: "Blocks separated by ### or ---" }
+      ];
+
+      const TECHNIQUES = [
+        {
+          id: "cot",
+          label: "Chain-of-Thought",
+          regex: /\b(step by step|step-by-step|think through|reasoning|let'?s think)\b/i,
+          tooltip: "Asks the model to show intermediate reasoning steps, which improves accuracy on logic and math tasks."
+        },
+        {
+          id: "role",
+          label: "Role prompting",
+          regex: /\b(you are a|you are an|act as|as an expert)\b/i,
+          tooltip: "Assigns a persona or expertise level to steer tone, vocabulary, and depth."
+        },
+        {
+          id: "negative",
+          label: "Negative constraint",
+          regex: /\b(do not|don't|never|avoid)\b/i,
+          tooltip: "Explicitly forbids unwanted behaviors, topics, or styles."
+        },
+        {
+          id: "format",
+          label: "Format constraint",
+          regex: /\b(json|bullet|bullets|table|in one word|format:)\b/i,
+          tooltip: "Locks the output structure (e.g. JSON, table, bullet list) for predictable parsing."
+        }
+      ];
+
+      /* =======================================================================
+         2. APPLICATION STATE
+         ======================================================================= */
+      const state = {
+        apiKey: "",
+        models: [...FALLBACK_MODELS],
+        modelsLoadedFromApi: false,
+        conversation: [],       // Array of { role: "user" | "assistant", content: string }
+        lastSentPrompt: "",
+        isStreaming: false,
+        activeControllers: [],  // AbortControllers for active requests (1 or 2 in Compare mode)
+        turnMetrics: [],        // Array of { turn, inputTokens, outputTokens }
+        activeCodeTab: "curl"
+      };
+
+      /* =======================================================================
+         3. DOM REFERENCES
+         ======================================================================= */
+      const el = {
+        sidebar: document.getElementById("sidebar"),
+        mobileSettingsToggle: document.getElementById("mobileSettingsToggle"),
+        liveBadge: document.getElementById("liveBadge"),
+        apiKeyInput: document.getElementById("apiKeyInput"),
+        rememberKeyCheckbox: document.getElementById("rememberKeyCheckbox"),
+        clearKeyBtn: document.getElementById("clearKeyBtn"),
+        modelSelect: document.getElementById("modelSelect"),
+        modelCountBadge: document.getElementById("modelCountBadge"),
+        viewCodeBtn: document.getElementById("viewCodeBtn"),
+        tempSlider: document.getElementById("tempSlider"),
+        tempValue: document.getElementById("tempValue"),
+        highTempHint: document.getElementById("highTempHint"),
+        maxTokensSlider: document.getElementById("maxTokensSlider"),
+        maxTokensInput: document.getElementById("maxTokensInput"),
+        maxTokensBadge: document.getElementById("maxTokensBadge"),
+        stopSeqInput: document.getElementById("stopSeqInput"),
+        stopSeqHint: document.getElementById("stopSeqHint"),
+        webSearchToggle: document.getElementById("webSearchToggle"),
+        webSearchHint: document.getElementById("webSearchHint"),
+        reasoningSelect: document.getElementById("reasoningSelect"),
+        reasoningHint: document.getElementById("reasoningHint"),
+        resetChatBtn: document.getElementById("resetChatBtn"),
+        compareToggle: document.getElementById("compareToggle"),
+        compareTempsBox: document.getElementById("compareTempsBox"),
+        compareTempA: document.getElementById("compareTempA"),
+        compareTempB: document.getElementById("compareTempB"),
+        chatMessages: document.getElementById("chatMessages"),
+        emptyChatState: document.getElementById("emptyChatState"),
+        composerForm: document.getElementById("composerForm"),
+        promptInput: document.getElementById("promptInput"),
+        keyReminder: document.getElementById("keyReminder"),
+        submitBtn: document.getElementById("submitBtn"),
+        analysisSourceNote: document.getElementById("analysisSourceNote"),
+        shotBanner: document.getElementById("shotBanner"),
+        shotLabel: document.getElementById("shotLabel"),
+        shotCount: document.getElementById("shotCount"),
+        exampleRulesList: document.getElementById("exampleRulesList"),
+        techniqueList: document.getElementById("techniqueList"),
+        metricTtft: document.getElementById("metricTtft"),
+        metricTotalTime: document.getElementById("metricTotalTime"),
+        metricTps: document.getElementById("metricTps"),
+        metricInputTokens: document.getElementById("metricInputTokens"),
+        metricReasoningTokens: document.getElementById("metricReasoningTokens"),
+        metricOutputTokens: document.getElementById("metricOutputTokens"),
+        metricTotalTokens: document.getElementById("metricTotalTokens"),
+        metricRemainingTokens: document.getElementById("metricRemainingTokens"),
+        metricLimitTokens: document.getElementById("metricLimitTokens"),
+        metricResetTokens: document.getElementById("metricResetTokens"),
+        tokenChartArea: document.getElementById("tokenChartArea"),
+        codeModalBackdrop: document.getElementById("codeModalBackdrop"),
+        closeCodeModalBtn: document.getElementById("closeCodeModalBtn"),
+        copyCodeModalBtn: document.getElementById("copyCodeModalBtn"),
+        codeModalContent: document.getElementById("codeModalContent")
+      };
+
+      /* =======================================================================
+         4. SECURITY & SAFE MARKDOWN RENDERING
+         ======================================================================= */
+      function escapeHtml(text) {
+        return String(text)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      /**
+       * Renders safe basic markdown (fenced code blocks, inline code, bold,
+       * italics, headings, and lists) after escaping all raw HTML.
+       */
+      function renderSafeMarkdown(raw) {
+        if (!raw) return "";
+        const normalized = String(raw).replace(/\r\n/g, "\n");
+        const segments = normalized.split(/(```[\s\S]*?```)/g);
+
+        return segments
+          .map((segment) => {
+            if (segment.startsWith("```") && segment.endsWith("```") && segment.length >= 6) {
+              const inner = segment.slice(3, -3);
+              const firstNewline = inner.indexOf("\n");
+              const codeContent = firstNewline >= 0 ? inner.slice(firstNewline + 1) : inner;
+              return `<pre><code>${escapeHtml(codeContent)}</code></pre>`;
+            }
+            return renderMarkdownBlocks(segment);
+          })
+          .join("");
+      }
+
+      function renderInlineMarkdown(escapedText) {
+        const codeTokens = [];
+        let withPlaceholders = escapedText.replace(/`([^`\n]+)`/g, (_, code) => {
+          const idx = codeTokens.length;
+          codeTokens.push(`<code>${code}</code>`);
+          return `@@CODE_${idx}@@`;
+        });
+
+        withPlaceholders = withPlaceholders
+          .replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>")
+          .replace(/\*([^*\n]+)\*/g, "<em>$1</em>");
+
+        return withPlaceholders.replace(/@@CODE_(\d+)@@/g, (_, idx) => codeTokens[Number(idx)]);
+      }
+
+      function renderMarkdownBlocks(text) {
+        const lines = text.split("\n");
+        const html = [];
+        let listType = null;
+        let paragraphLines = [];
+
+        const flushParagraph = () => {
+          if (paragraphLines.length > 0) {
+            const joined = paragraphLines.map((l) => renderInlineMarkdown(escapeHtml(l))).join("<br>");
+            html.push(`<p>${joined}</p>`);
+            paragraphLines = [];
+          }
+        };
+
+        const closeList = () => {
+          if (listType) {
+            html.push(`</${listType}>`);
+            listType = null;
+          }
+        };
+
+        for (const line of lines) {
+          const ulMatch = line.match(/^\s*[-*]\s+(.+)$/);
+          const olMatch = line.match(/^\s*\d+\.\s+(.+)$/);
+          const headingMatch = line.match(/^\s*(#{1,3})\s+(.+)$/);
+
+          if (line.trim() === "") {
+            flushParagraph();
+            closeList();
+            continue;
+          }
+
+          if (headingMatch) {
+            flushParagraph();
+            closeList();
+            const tag = headingMatch[1].length === 1 ? "h3" : "h4";
+            html.push(`<${tag}>${renderInlineMarkdown(escapeHtml(headingMatch[2]))}</${tag}>`);
+          } else if (ulMatch) {
+            flushParagraph();
+            if (listType !== "ul") {
+              closeList();
+              listType = "ul";
+              html.push("<ul>");
+            }
+            html.push(`<li>${renderInlineMarkdown(escapeHtml(ulMatch[1]))}</li>`);
+          } else if (olMatch) {
+            flushParagraph();
+            if (listType !== "ol") {
+              closeList();
+              listType = "ol";
+              html.push("<ol>");
+            }
+            html.push(`<li>${renderInlineMarkdown(escapeHtml(olMatch[1]))}</li>`);
+          } else {
+            closeList();
+            paragraphLines.push(line);
+          }
+        }
+
+        flushParagraph();
+        closeList();
+        return html.join("");
+      }
+
+      /* =======================================================================
+         5. MODEL CAPABILITIES & PAYLOAD BUILDER
+         ======================================================================= */
+      function isGptOssModel(modelId) {
+        return /gpt-oss/i.test(modelId || "");
+      }
+
+      function isReasoningModel(modelId) {
+        return /gpt-oss|qwen3|deepseek-r1/i.test(modelId || "");
+      }
+
+      function filterPlayableModels(models) {
+        return models
+          .filter((m) => m && m.id && !/whisper|tts|guard/i.test(m.id))
+          .sort((a, b) => a.id.localeCompare(b.id));
+      }
+
+      function populateModelDropdown(models, badgeText) {
+        const previousSelection = el.modelSelect.value;
+        el.modelSelect.innerHTML = "";
+        models.forEach((m) => {
+          const opt = document.createElement("option");
+          opt.value = m.id;
+          opt.textContent = m.id;
+          el.modelSelect.appendChild(opt);
+        });
+        if (models.some((m) => m.id === previousSelection)) {
+          el.modelSelect.value = previousSelection;
+        }
+        el.modelCountBadge.textContent = badgeText;
+        syncModelCapabilities();
+      }
+
+      function syncModelCapabilities() {
+        const modelId = el.modelSelect.value;
+        const canSearch = isGptOssModel(modelId);
+        const canReason = isReasoningModel(modelId);
+
+        el.webSearchToggle.disabled = !canSearch;
+        if (!canSearch) {
+          el.webSearchToggle.checked = false;
+          el.webSearchHint.textContent = "This model has no web search";
+        } else {
+          el.webSearchHint.textContent = "Note: costs extra tokens and seconds.";
+        }
+
+        el.reasoningSelect.disabled = !canReason;
+        if (!canReason) {
+          el.reasoningHint.textContent = "This model has no reasoning mode";
+        } else {
+          el.reasoningHint.textContent = "Controls reasoning_effort sent to the model (off omits it).";
+        }
+      }
+
+      function parseStopSequences() {
+        const raw = el.stopSeqInput.value.trim();
+        if (!raw) return [];
+        const parts = raw
+          .split(",")
+          .map((s) => s.replace(/\\n/g, "\n").trim())
+          .filter((s) => s.length > 0);
+        if (parts.length > 4) {
+          el.stopSeqHint.textContent = "Max 4 stop sequences allowed — using the first 4.";
+        } else {
+          el.stopSeqHint.textContent = "Only sent when not empty.";
+        }
+        return parts.slice(0, 4);
+      }
+
+      function buildRequestPayload(messages, temperatureOverride) {
+        const model = el.modelSelect.value;
+        const temperature =
+          typeof temperatureOverride === "number"
+            ? temperatureOverride
+            : parseFloat(el.tempSlider.value);
+        const maxTokens = Math.min(4000, Math.max(50, parseInt(el.maxTokensInput.value, 10) || 1000));
+        const stop = parseStopSequences();
+
+        const payload = {
+          model,
+          messages,
+          temperature,
+          max_tokens: maxTokens,
+          stream: true,
+          stream_options: { include_usage: true }
+        };
+
+        if (stop.length > 0) {
+          payload.stop = stop;
+        }
+        if (isGptOssModel(model) && el.webSearchToggle.checked) {
+          payload.tools = [{ type: "browser_search" }];
+        }
+        if (isReasoningModel(model) && el.reasoningSelect.value !== "off") {
+          payload.reasoning_effort = el.reasoningSelect.value;
+        }
+
+        return payload;
+      }
+
+      /* =======================================================================
+         6. API KEY & MODEL FETCHING
+         ======================================================================= */
+      let modelFetchDebounce = null;
+
+      function updateKeyStatusUI() {
+        const hasKey = state.apiKey.trim().length > 0;
+        el.liveBadge.classList.toggle("is-live", hasKey);
+        el.liveBadge.textContent = hasKey ? "● LIVE — real API calls" : "○ Enter API key below";
+        el.keyReminder.hidden = hasKey;
+      }
+
+      async function fetchGroqModels(key) {
+        if (!key) {
+          state.models = [...FALLBACK_MODELS];
+          state.modelsLoadedFromApi = false;
+          populateModelDropdown(state.models, "Default list");
+          return;
+        }
+
+        el.modelCountBadge.textContent = "Loading models…";
+        try {
+          const res = await fetch(GROQ_MODELS_URL, {
+            method: "GET",
+            headers: {
+              Authorization: `Bearer ${key}`
+            }
+          });
+          if (!res.ok) {
+            throw new Error(`HTTP ${res.status}`);
+          }
+          const data = await res.json();
+          const filtered = filterPlayableModels(Array.isArray(data.data) ? data.data : []);
+          if (filtered.length === 0) {
+            throw new Error("Empty model list");
+          }
+          state.models = filtered;
+          state.modelsLoadedFromApi = true;
+          populateModelDropdown(filtered, `${filtered.length} models loaded`);
+        } catch (_err) {
+          // Fall back cleanly if the key is invalid, offline, or rate-limited
+          state.models = [...FALLBACK_MODELS];
+          state.modelsLoadedFromApi = false;
+          populateModelDropdown(state.models, `Fallback (${state.models.length} models)`);
+        }
+      }
+
+      function syncSessionKeyStorage() {
+        if (el.rememberKeyCheckbox.checked && state.apiKey) {
+          sessionStorage.setItem(SESSION_KEY_STORAGE, state.apiKey);
+        } else {
+          sessionStorage.removeItem(SESSION_KEY_STORAGE);
+        }
+      }
+
+      /* =======================================================================
+         7. CLIENT-SIDE PROMPT ANALYSIS (No API Call)
+         ======================================================================= */
+      function countInputOutputPairs(text) {
+        // Matches "Input: ... Output: <non-empty>" without crossing another Input:
+        const regex = /(?:^|\n)\s*input\s*:\s*\S(?:(?!\n\s*input\s*:)[\s\S])*?\n\s*output\s*:\s*[^\s\n][^\n]*/gi;
+        return (text.match(regex) || []).length;
+      }
+
+      function countQAPairs(text) {
+        // Matches "Q: ... A: <non-empty>" without crossing another Q:
+        const regex = /(?:^|\n)\s*q\s*:\s*\S(?:(?!\n\s*q\s*:)[\s\S])*?\n\s*a\s*:\s*[^\s\n][^\n]*/gi;
+        return (text.match(regex) || []).length;
+      }
+
+      function countOtherLabelledPairs(text) {
+        // Look for consecutive lines with Label1: <val> followed by Label2: <non-empty>
+        const lines = text.split("\n");
+        const pairCounts = new Map();
+        const labelRegex = /^\s*([A-Za-z][A-Za-z0-9 _-]{1,24})\s*:\s*(.*)$/;
+
+        for (let i = 0; i < lines.length; i++) {
+          const first = lines[i].match(labelRegex);
+          if (!first || !first[2].trim()) continue;
+          const labelA = first[1].trim().toLowerCase();
+          if (labelA === "http" || labelA === "https") continue;
+
+          // Search ahead up to 3 lines for a second label with an answer
+          for (let j = i + 1; j <= Math.min(i + 3, lines.length - 1); j++) {
+            if (!lines[j].trim()) continue;
+            const second = lines[j].match(labelRegex);
+            if (second && second[2].trim()) {
+              const labelB = second[1].trim().toLowerCase();
+              const isBuiltInPair =
+                (labelA === "input" && labelB === "output") ||
+                (labelA === "q" && labelB === "a");
+              if (!isBuiltInPair && labelB !== labelA && labelB !== "http" && labelB !== "https") {
+                const pairKey = `${labelA}->${labelB}`;
+                pairCounts.set(pairKey, (pairCounts.get(pairKey) || 0) + 1);
+                i = j;
+              }
+            }
+            break;
+          }
+        }
+        let maxPair = 0;
+        for (const count of pairCounts.values()) {
+          if (count > maxPair) maxPair = count;
+        }
+        return maxPair;
+      }
+
+      function countArrowLines(text) {
+        const lines = text.split("\n");
+        let count = 0;
+        for (const line of lines) {
+          if (/^\s*\S.*?(?:->|=>)\s*\S+/.test(line)) {
+            count++;
+          }
+        }
+        return count;
+      }
+
+      function countQuotedPairs(text) {
+        const regex = /(["'])[^"'\n]+\1\s*(?:->|=>)\s*(["'])[^"'\n]+\2/g;
+        return (text.match(regex) || []).length;
+      }
+
+      function countSeparatedBlocks(text) {
+        if (!/^\s*(?:###|---)\s*$/m.test(text)) return 0;
+        const blocks = text.split(/^\s*(?:###|---)\s*$/m).filter((b) => b.trim().length > 0);
+        return blocks.length >= 2 ? blocks.length - 1 : 0;
+      }
+
+      function runPromptAnalysis() {
+        const draft = el.promptInput.value;
+        const isEmptyDraft = draft.trim().length === 0;
+        const target = isEmptyDraft ? state.lastSentPrompt : draft;
+
+        el.analysisSourceNote.hidden = !(isEmptyDraft && state.lastSentPrompt.trim().length > 0);
+
+        const counts = {
+          inputOutput: countInputOutputPairs(target),
+          qa: countQAPairs(target),
+          otherPairs: countOtherLabelledPairs(target),
+          arrowLines: countArrowLines(target),
+          quotedPairs: countQuotedPairs(target),
+          blocks: countSeparatedBlocks(target)
+        };
+
+        // Rules overlap, so we take the LARGEST count from any single rule
+        const maxExamples = Math.max(...Object.values(counts));
+
+        el.shotBanner.classList.remove("is-one", "is-few");
+        if (maxExamples === 0) {
+          el.shotLabel.textContent = "ZERO-SHOT";
+          el.shotCount.textContent = "0 examples";
+        } else if (maxExamples === 1) {
+          el.shotLabel.textContent = "ONE-SHOT";
+          el.shotCount.textContent = "1 example";
+          el.shotBanner.classList.add("is-one");
+        } else {
+          el.shotLabel.textContent = "FEW-SHOT";
+          el.shotCount.textContent = `${maxExamples} examples`;
+          el.shotBanner.classList.add("is-few");
+        }
+
+        el.exampleRulesList.innerHTML = EXAMPLE_RULES.map((rule) => {
+          const count = counts[rule.id] || 0;
+          const matched = count > 0;
+          return `
+            <li class="rule-item ${matched ? "matched" : ""}">
+              <span><span class="rule-mark">${matched ? "✓" : "✗"}</span>${escapeHtml(rule.label)}</span>
+              <span class="rule-count">${count}</span>
+            </li>
+          `;
+        }).join("");
+
+        el.techniqueList.innerHTML = TECHNIQUES.map((tech) => {
+          const matched = tech.regex.test(target);
+          return `
+            <li class="rule-item ${matched ? "matched" : ""}">
+              <span>
+                <span class="rule-mark">${matched ? "✓" : "✗"}</span>
+                <span class="tooltip-trigger" tabindex="0" data-tooltip="${escapeHtml(tech.tooltip)}">${escapeHtml(tech.label)}</span>
+              </span>
+              <span class="rule-count">${matched ? "detected" : "no"}</span>
+            </li>
+          `;
+        }).join("");
+      }
+
+      /* =======================================================================
+         8. METRICS & TURN SPARKLINE RENDERING
+         ======================================================================= */
+      function formatFinishReason(reason) {
+        switch (reason) {
+          case "stop":
+            return "end of sequence";
+          case "length":
+            return "max tokens reached";
+          case "stop_sequence":
+            return "stop sequence";
+          case "tool_calls":
+            return "tool calls";
+          case "error":
+            return "error";
+          case "aborted":
+            return "stopped by user";
+          default:
+            return reason || "end of sequence";
+        }
+      }
+
+      function updateMetricsPanels({ ttftMs, totalSec, usage, headers }) {
+        el.metricTtft.textContent = ttftMs !== null ? `${Math.round(ttftMs)} ms` : "not reported";
+        el.metricTotalTime.textContent = totalSec > 0 ? `${totalSec.toFixed(2)} s` : "—";
+
+        const outTokens = usage && typeof usage.completion_tokens === "number" ? usage.completion_tokens : null;
+        if (outTokens !== null && totalSec > 0) {
+          el.metricTps.textContent = `${(outTokens / totalSec).toFixed(1)} tok/s`;
+        } else {
+          el.metricTps.textContent = "not reported";
+        }
+
+        const inTokens = usage && typeof usage.prompt_tokens === "number" ? usage.prompt_tokens : null;
+        const reasoningTokens =
+          usage && usage.completion_tokens_details && typeof usage.completion_tokens_details.reasoning_tokens === "number"
+            ? usage.completion_tokens_details.reasoning_tokens
+            : usage && typeof usage.reasoning_tokens === "number"
+            ? usage.reasoning_tokens
+            : null;
+        const totTokens = usage && typeof usage.total_tokens === "number" ? usage.total_tokens : null;
+
+        el.metricInputTokens.textContent = inTokens !== null ? inTokens.toLocaleString() : "not reported";
+        el.metricReasoningTokens.textContent = reasoningTokens !== null ? reasoningTokens.toLocaleString() : "not reported";
+        el.metricOutputTokens.textContent = outTokens !== null ? outTokens.toLocaleString() : "not reported";
+        el.metricTotalTokens.textContent = totTokens !== null ? totTokens.toLocaleString() : "not reported";
+
+        if (headers) {
+          el.metricRemainingTokens.textContent = headers.remaining || "not reported";
+          el.metricLimitTokens.textContent = headers.limit || "not reported";
+          el.metricResetTokens.textContent = headers.reset || "not reported";
+        }
+
+        if (inTokens !== null || outTokens !== null) {
+          state.turnMetrics.push({
+            turn: state.turnMetrics.length + 1,
+            input: inTokens || 0,
+            output: outTokens || 0
+          });
+          renderTokenChart();
+        }
+      }
+
+      function renderTokenChart() {
+        if (state.turnMetrics.length === 0) {
+          el.tokenChartArea.innerHTML = `<p class="hint-text">Send a prompt to see input vs. output growth across turns.</p>`;
+          return;
+        }
+
+        const maxVal = Math.max(1, ...state.turnMetrics.flatMap((t) => [t.input, t.output]));
+        const svgHeight = 76;
+        const barAreaHeight = 56;
+        const groupWidth = Math.max(24, Math.floor(280 / Math.max(state.turnMetrics.length, 4)));
+        const svgWidth = Math.max(280, state.turnMetrics.length * groupWidth);
+        const barW = Math.max(6, Math.floor((groupWidth - 8) / 2));
+
+        const bars = state.turnMetrics
+          .map((t, idx) => {
+            const x = idx * groupWidth + 4;
+            const inH = Math.max(2, Math.round((t.input / maxVal) * barAreaHeight));
+            const outH = Math.max(2, Math.round((t.output / maxVal) * barAreaHeight));
+            const inY = barAreaHeight - inH + 4;
+            const outY = barAreaHeight - outH + 4;
+            return `
+              <g>
+                <title>Turn ${t.turn}: ${t.input} input, ${t.output} output</title>
+                <rect x="${x}" y="${inY}" width="${barW}" height="${inH}" rx="2" fill="var(--accent)"></rect>
+                <rect x="${x + barW + 2}" y="${outY}" width="${barW}" height="${outH}" rx="2" fill="var(--green)"></rect>
+                <text x="${x + barW}" y="${svgHeight - 3}" text-anchor="middle" font-size="9" fill="var(--text-muted)">T${t.turn}</text>
+              </g>
+            `;
+          })
+          .join("");
+
+        el.tokenChartArea.innerHTML = `
+          <svg viewBox="0 0 ${svgWidth} ${svgHeight}" width="100%" height="${svgHeight}" role="img" aria-label="Bar chart of input vs output tokens across turns">
+            ${bars}
+          </svg>
+        `;
+      }
+
+      /* =======================================================================
+         9. CHAT RENDERING HELPERS
+         ======================================================================= */
+      function hideEmptyState() {
+        if (el.emptyChatState) {
+          el.emptyChatState.hidden = true;
+        }
+      }
+
+      function scrollToBottom() {
+        el.chatMessages.scrollTop = el.chatMessages.scrollHeight;
+      }
+
+      function appendUserBubble(text) {
+        hideEmptyState();
+        const row = document.createElement("div");
+        row.className = "msg-row user-row";
+        const bubble = document.createElement("div");
+        bubble.className = "user-bubble";
+        bubble.textContent = text;
+        row.appendChild(bubble);
+        el.chatMessages.appendChild(row);
+        scrollToBottom();
+      }
+
+      function appendErrorCard(title, detail) {
+        hideEmptyState();
+        const card = document.createElement("div");
+        card.className = "error-card";
+        card.setAttribute("role", "alert");
+        card.innerHTML = `<strong>${escapeHtml(title)}</strong><div>${escapeHtml(detail)}</div>`;
+        el.chatMessages.appendChild(card);
+        scrollToBottom();
+      }
+
+      function createAssistantCardElement(payload, labelPrefix) {
+        const card = document.createElement("article");
+        card.className = "assistant-card";
+
+        const headerHtml = labelPrefix
+          ? `<div class="compare-tag-row"><span>${escapeHtml(labelPrefix)}</span><span class="value-pill">temp ${payload.temperature}</span></div>`
+          : "";
+
+        card.innerHTML = `
+          ${headerHtml}
+          <details class="collapsible-box thinking-box" hidden>
+            <summary>Thinking</summary>
+            <div class="thinking-content"></div>
+          </details>
+          <div class="assistant-body"><span class="streaming-cursor" aria-hidden="true"></span></div>
+          <div class="hint-warning budget-warning" hidden>
+            Thinking used up the whole token budget. Raise max tokens.
+          </div>
+          <details class="collapsible-box request-box">
+            <summary>Request sent — the exact JSON body POSTed (your key travels in a header, not here)</summary>
+            <div class="request-summary-line">
+              model: ${escapeHtml(payload.model)} · temperature: ${escapeHtml(String(payload.temperature))} · max_tokens: ${escapeHtml(String(payload.max_tokens))}
+            </div>
+            <pre class="json-pre">${escapeHtml(JSON.stringify(payload, null, 2))}</pre>
+          </details>
+          <div class="msg-footer">
+            <span class="stop-status">streaming…</span>
+            <button type="button" class="btn btn-sm copy-reply-btn">Copy</button>
+          </div>
+        `;
+
+        const refs = {
+          card,
+          thinkingBox: card.querySelector(".thinking-box"),
+          thinkingContent: card.querySelector(".thinking-content"),
+          body: card.querySelector(".assistant-body"),
+          budgetWarning: card.querySelector(".budget-warning"),
+          stopStatus: card.querySelector(".stop-status"),
+          copyBtn: card.querySelector(".copy-reply-btn"),
+          rawAnswer: ""
+        };
+
+        refs.copyBtn.addEventListener("click", async () => {
+          try {
+            await navigator.clipboard.writeText(refs.rawAnswer);
+            refs.copyBtn.textContent = "Copied!";
+            setTimeout(() => {
+              refs.copyBtn.textContent = "Copy";
+            }, 1500);
+          } catch (_err) {
+            refs.copyBtn.textContent = "Copy failed";
+          }
+        });
+
+        return refs;
+      }
+
+      /* =======================================================================
+         10. STREAMING REQUEST EXECUTION (SSE + <think> + Error Handling)
+         ======================================================================= */
+      function setStreamingUI(active) {
+        state.isStreaming = active;
+        if (active) {
+          el.submitBtn.textContent = "Stop";
+          el.submitBtn.type = "button";
+          el.submitBtn.classList.remove("btn-primary");
+          el.submitBtn.classList.add("btn-danger");
+        } else {
+          el.submitBtn.textContent = "Submit";
+          el.submitBtn.type = "submit";
+          el.submitBtn.classList.remove("btn-danger");
+          el.submitBtn.classList.add("btn-primary");
+        }
+      }
+
+      function stopActiveStreams() {
+        state.activeControllers.forEach((ctrl) => ctrl.abort());
+        state.activeControllers = [];
+      }
+
+      function extractErrorTitle(status) {
+        if (status === 401) return "Authentication Error (401 — Bad API Key)";
+        if (status === 429) return "Rate Limit Exceeded (429)";
+        if (status === 413 || status === 400) return `Request Rejected (${status} — Token Limit / Bad Request)`;
+        return `API Error (${status})`;
+      }
+
+      async function streamSingleCompletion(payload, cardRefs, controller) {
+        const startTime = performance.now();
+        let firstAnswerTokenMs = null;
+        let answerText = "";
+        let thinkingText = "";
+        let finishReason = null;
+        let usage = null;
+        let rateHeaders = null;
+
+        // Track inline <think>...</think> blocks in case a reasoning model embeds them in content
+        let insideThinkTag = false;
+        let pendingTagBuffer = "";
+
+        const renderLiveContent = (isDone) => {
+          if (thinkingText.length > 0) {
+            cardRefs.thinkingBox.hidden = false;
+            cardRefs.thinkingContent.textContent = thinkingText;
+          }
+          cardRefs.rawAnswer = answerText;
+          const rendered = renderSafeMarkdown(answerText);
+          cardRefs.body.innerHTML = isDone
+            ? rendered || "<span class=\"hint-text\">(No visible answer text returned)</span>"
+            : `${rendered}<span class="streaming-cursor" aria-hidden="true"></span>`;
+          scrollToBottom();
+        };
+
+        const processContentDelta = (chunkText) => {
+          if (!chunkText) return;
+          pendingTagBuffer += chunkText;
+
+          while (pendingTagBuffer.length > 0) {
+            if (!insideThinkTag) {
+              const openIdx = pendingTagBuffer.indexOf("<think>");
+              if (openIdx === -1) {
+                // Keep trailing partial "<think" prefix if needed
+                const maybePartial = pendingTagBuffer.lastIndexOf("<");
+                if (maybePartial !== -1 && "<think>".startsWith(pendingTagBuffer.slice(maybePartial))) {
+                  const safePart = pendingTagBuffer.slice(0, maybePartial);
+                  if (safePart) {
+                    if (firstAnswerTokenMs === null && safePart.trim().length > 0) {
+                      firstAnswerTokenMs = performance.now() - startTime;
+                    }
+                    answerText += safePart;
+                  }
+                  pendingTagBuffer = pendingTagBuffer.slice(maybePartial);
+                  break;
+                }
+                if (firstAnswerTokenMs === null && pendingTagBuffer.trim().length > 0) {
+                  firstAnswerTokenMs = performance.now() - startTime;
+                }
+                answerText += pendingTagBuffer;
+                pendingTagBuffer = "";
+              } else {
+                const before = pendingTagBuffer.slice(0, openIdx);
+                if (before) {
+                  if (firstAnswerTokenMs === null && before.trim().length > 0) {
+                    firstAnswerTokenMs = performance.now() - startTime;
+                  }
+                  answerText += before;
+                }
+                insideThinkTag = true;
+                pendingTagBuffer = pendingTagBuffer.slice(openIdx + 7);
+              }
+            } else {
+              const closeIdx = pendingTagBuffer.indexOf("</think>");
+              if (closeIdx === -1) {
+                const maybePartial = pendingTagBuffer.lastIndexOf("<");
+                if (maybePartial !== -1 && "</think>".startsWith(pendingTagBuffer.slice(maybePartial))) {
+                  thinkingText += pendingTagBuffer.slice(0, maybePartial);
+                  pendingTagBuffer = pendingTagBuffer.slice(maybePartial);
+                  break;
+                }
+                thinkingText += pendingTagBuffer;
+                pendingTagBuffer = "";
+              } else {
+                thinkingText += pendingTagBuffer.slice(0, closeIdx);
+                insideThinkTag = false;
+                pendingTagBuffer = pendingTagBuffer.slice(closeIdx + 8);
+              }
+            }
+          }
+        };
+
+        try {
+          const response = await fetch(GROQ_CHAT_URL, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${state.apiKey}`
+            },
+            body: JSON.stringify(payload),
+            signal: controller.signal
+          });
+
+          rateHeaders = {
+            remaining: response.headers.get("x-ratelimit-remaining-tokens"),
+            limit: response.headers.get("x-ratelimit-limit-tokens"),
+            reset: response.headers.get("x-ratelimit-reset-tokens")
+          };
+
+          if (!response.ok) {
+            el.metricRemainingTokens.textContent = rateHeaders.remaining || "not reported";
+            el.metricLimitTokens.textContent = rateHeaders.limit || "not reported";
+            el.metricResetTokens.textContent = rateHeaders.reset || "not reported";
+
+            let apiMessage = `HTTP ${response.status} ${response.statusText}`;
+            try {
+              const errJson = await response.json();
+              if (errJson && errJson.error && errJson.error.message) {
+                apiMessage = errJson.error.message;
+              }
+            } catch (_ignore) {}
+
+            if (response.status === 429) {
+              const retryAfter = response.headers.get("retry-after");
+              if (retryAfter) {
+                apiMessage += ` (Retry-After: ${retryAfter}s)`;
+              }
+            }
+            cardRefs.card.remove();
+            appendErrorCard(extractErrorTitle(response.status), apiMessage);
+            return { ok: false, answer: "" };
+          }
+
+          const reader = response.body.getReader();
+          const decoder = new TextDecoder("utf-8");
+          let sseBuffer = "";
+
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            sseBuffer += decoder.decode(value, { stream: true });
+
+            const lines = sseBuffer.split("\n");
+            sseBuffer = lines.pop() || "";
+
+            for (const rawLine of lines) {
+              const line = rawLine.trim();
+              if (!line || !line.startsWith("data:")) continue;
+              const dataStr = line.slice(5).trim();
+              if (dataStr === "[DONE]") continue;
+
+              let chunk;
+              try {
+                chunk = JSON.parse(dataStr);
+              } catch (_e) {
+                continue;
+              }
+
+              if (chunk.usage) {
+                usage = chunk.usage;
+              } else if (chunk.x_groq && chunk.x_groq.usage) {
+                usage = chunk.x_groq.usage;
+              }
+
+              const choice = chunk.choices && chunk.choices[0];
+              if (!choice) continue;
+
+              if (choice.finish_reason) {
+                finishReason = choice.finish_reason;
+              }
+
+              const delta = choice.delta || {};
+              const reasoningDelta = delta.reasoning || delta.reasoning_content || "";
+              if (reasoningDelta) {
+                thinkingText += reasoningDelta;
+              }
+
+              if (typeof delta.content === "string" && delta.content.length > 0) {
+                processContentDelta(delta.content);
+              }
+
+              renderLiveContent(false);
+            }
+          }
+
+          // Flush any trailing partial tag buffer
+          if (pendingTagBuffer) {
+            if (insideThinkTag) thinkingText += pendingTagBuffer;
+            else answerText += pendingTagBuffer;
+            pendingTagBuffer = "";
+          }
+
+          const totalSec = (performance.now() - startTime) / 1000;
+          renderLiveContent(true);
+
+          // Distinguish stop sequence if stop was hit with custom stop sequences
+          let displayReason = finishReason || "stop";
+          if (displayReason === "stop" && Array.isArray(payload.stop) && payload.stop.length > 0) {
+            // Note: OpenAI-compatible APIs return finish_reason: "stop" for both EOS and stop sequences
+            displayReason = "stop";
+          }
+          cardRefs.stopStatus.textContent = `stopped: ${formatFinishReason(displayReason)}`;
+
+          if (finishReason === "length" && answerText.trim().length === 0 && isReasoningModel(payload.model)) {
+            cardRefs.budgetWarning.hidden = false;
+          }
+
+          updateMetricsPanels({
+            ttftMs: firstAnswerTokenMs,
+            totalSec,
+            usage,
+            headers: rateHeaders
+          });
+
+          return { ok: true, answer: answerText };
+        } catch (err) {
+          if (err && err.name === "AbortError") {
+            renderLiveContent(true);
+            cardRefs.stopStatus.textContent = `stopped: ${formatFinishReason("aborted")}`;
+            return { ok: false, answer: answerText, aborted: true };
+          }
+          cardRefs.card.remove();
+          appendErrorCard(
+            "Network Error",
+            "Could not reach api.groq.com. Check your internet connection, CORS/privacy extensions, or try again."
+          );
+          return { ok: false, answer: "" };
+        }
+      }
+
+      async function handleSubmit() {
+        const promptText = el.promptInput.value.trim();
+        if (!promptText) return;
+
+        if (!state.apiKey.trim()) {
+          el.keyReminder.hidden = false;
+          el.apiKeyInput.focus();
+          return;
+        }
+
+        state.lastSentPrompt = el.promptInput.value;
+        appendUserBubble(promptText);
+        el.promptInput.value = "";
+        runPromptAnalysis();
+
+        const nextMessages = [...state.conversation, { role: "user", content: promptText }];
+        setStreamingUI(true);
+        hideEmptyState();
+
+        if (el.compareToggle.checked) {
+          const tempA = Math.min(2, Math.max(0, parseFloat(el.compareTempA.value) || 0));
+          const tempB = Math.min(2, Math.max(0, parseFloat(el.compareTempB.value) || 0));
+          const payloadA = buildRequestPayload(nextMessages, tempA);
+          const payloadB = buildRequestPayload(nextMessages, tempB);
+
+          const grid = document.createElement("div");
+          grid.className = "compare-grid";
+          const refsA = createAssistantCardElement(payloadA, "Response A");
+          const refsB = createAssistantCardElement(payloadB, "Response B");
+          grid.appendChild(refsA.card);
+          grid.appendChild(refsB.card);
+          el.chatMessages.appendChild(grid);
+          scrollToBottom();
+
+          const ctrlA = new AbortController();
+          const ctrlB = new AbortController();
+          state.activeControllers = [ctrlA, ctrlB];
+
+          const [resA, resB] = await Promise.all([
+            streamSingleCompletion(payloadA, refsA, ctrlA),
+            streamSingleCompletion(payloadB, refsB, ctrlB)
+          ]);
+
+          if (grid.children.length === 0) {
+            grid.remove();
+          }
+
+          const chosenAnswer = (resA.ok && resA.answer) ? resA.answer : (resB.ok ? resB.answer : "");
+          if (chosenAnswer) {
+            state.conversation = [...nextMessages, { role: "assistant", content: chosenAnswer }];
+          }
+        } else {
+          const payload = buildRequestPayload(nextMessages);
+          const refs = createAssistantCardElement(payload, null);
+          el.chatMessages.appendChild(refs.card);
+          scrollToBottom();
+
+          const ctrl = new AbortController();
+          state.activeControllers = [ctrl];
+          const res = await streamSingleCompletion(payload, refs, ctrl);
+          if (res.ok && res.answer) {
+            state.conversation = [...nextMessages, { role: "assistant", content: res.answer }];
+          }
+        }
+
+        state.activeControllers = [];
+        setStreamingUI(false);
+      }
+
+      /* =======================================================================
+         11. VIEW CODE MODAL (cURL / Python / JavaScript)
+         ======================================================================= */
+      function getPreviewMessages() {
+        const draft = el.promptInput.value.trim();
+        const msgs = [...state.conversation];
+        if (draft) {
+          msgs.push({ role: "user", content: draft });
+        } else if (msgs.length === 0) {
+          msgs.push({ role: "user", content: "Hello!" });
+        }
+        return msgs;
+      }
+
+      function generateCodeSnippet(lang) {
+        const payload = buildRequestPayload(getPreviewMessages());
+        const jsonPretty = JSON.stringify(payload, null, 2);
+
+        if (lang === "curl") {
+          const escaped = jsonPretty.replace(/'/g, "'\\''");
+          return `curl ${GROQ_CHAT_URL} \\\n  -H "Content-Type: application/json" \\\n  -H "Authorization: Bearer $GROQ_API_KEY" \\\n  -d '${escaped}'`;
+        }
+
+        if (lang === "python") {
+          const pyPayload = jsonPretty
+            .replace(/\btrue\b/g, "True")
+            .replace(/\bfalse\b/g, "False")
+            .replace(/\bnull\b/g, "None");
+          return `import os\nimport requests\n\nresponse = requests.post(\n    "${GROQ_CHAT_URL}",\n    headers={\n        "Authorization": f"Bearer {os.environ['GROQ_API_KEY']}",\n        "Content-Type": "application/json",\n    },\n    json=${pyPayload},\n    stream=True,\n)\n\nfor line in response.iter_lines(decode_unicode=True):\n    if line and line.startswith("data:"):\n        print(line)`;
+        }
+
+        return `const response = await fetch("${GROQ_CHAT_URL}", {\n  method: "POST",\n  headers: {\n    "Authorization": \`Bearer \${process.env.GROQ_API_KEY}\`,\n    "Content-Type": "application/json"\n  },\n  body: JSON.stringify(${jsonPretty})\n});\n\nconst reader = response.body.getReader();\nconst decoder = new TextDecoder();\nwhile (true) {\n  const { value, done } = await reader.read();\n  if (done) break;\n  console.log(decoder.decode(value));\n}`;
+      }
+
+      function renderCodeModal() {
+        el.codeModalContent.textContent = generateCodeSnippet(state.activeCodeTab);
+      }
+
+      function openCodeModal() {
+        renderCodeModal();
+        el.codeModalBackdrop.classList.add("open");
+        el.closeCodeModalBtn.focus();
+      }
+
+      function closeCodeModal() {
+        el.codeModalBackdrop.classList.remove("open");
+        el.viewCodeBtn.focus();
+      }
+
+      /* =======================================================================
+         12. EVENT LISTENERS & INITIALIZATION
+         ======================================================================= */
+      function bindEvents() {
+        // Mobile settings collapse
+        el.mobileSettingsToggle.addEventListener("click", () => {
+          const collapsed = el.sidebar.classList.toggle("is-collapsed");
+          el.mobileSettingsToggle.setAttribute("aria-expanded", String(!collapsed));
+          el.mobileSettingsToggle.textContent = collapsed ? "Show settings" : "Hide settings";
+        });
+
+        // API key handling
+        el.apiKeyInput.addEventListener("input", () => {
+          state.apiKey = el.apiKeyInput.value.trim();
+          updateKeyStatusUI();
+          syncSessionKeyStorage();
+          clearTimeout(modelFetchDebounce);
+          modelFetchDebounce = setTimeout(() => {
+            fetchGroqModels(state.apiKey);
+          }, 500);
+        });
+
+        el.rememberKeyCheckbox.addEventListener("change", syncSessionKeyStorage);
+
+        el.clearKeyBtn.addEventListener("click", () => {
+          state.apiKey = "";
+          el.apiKeyInput.value = "";
+          el.rememberKeyCheckbox.checked = false;
+          sessionStorage.removeItem(SESSION_KEY_STORAGE);
+          updateKeyStatusUI();
+          fetchGroqModels("");
+        });
+
+        // Model & parameter controls
+        el.modelSelect.addEventListener("change", syncModelCapabilities);
+
+        el.tempSlider.addEventListener("input", () => {
+          const val = parseFloat(el.tempSlider.value);
+          el.tempValue.textContent = val.toFixed(1);
+          el.highTempHint.hidden = val <= 1.5;
+        });
+
+        el.maxTokensSlider.addEventListener("input", () => {
+          el.maxTokensInput.value = el.maxTokensSlider.value;
+          el.maxTokensBadge.textContent = el.maxTokensSlider.value;
+        });
+
+        el.maxTokensInput.addEventListener("input", () => {
+          const clamped = Math.min(4000, Math.max(50, parseInt(el.maxTokensInput.value, 10) || 50));
+          el.maxTokensSlider.value = String(clamped);
+          el.maxTokensBadge.textContent = String(clamped);
+        });
+
+        el.maxTokensInput.addEventListener("change", () => {
+          const clamped = Math.min(4000, Math.max(50, parseInt(el.maxTokensInput.value, 10) || 1000));
+          el.maxTokensInput.value = String(clamped);
+          el.maxTokensSlider.value = String(clamped);
+          el.maxTokensBadge.textContent = String(clamped);
+        });
+
+        el.stopSeqInput.addEventListener("input", parseStopSequences);
+
+        // Compare mode toggle
+        el.compareToggle.addEventListener("change", () => {
+          el.compareTempsBox.hidden = !el.compareToggle.checked;
+        });
+
+        // Reset conversation
+        el.resetChatBtn.addEventListener("click", () => {
+          stopActiveStreams();
+          setStreamingUI(false);
+          state.conversation = [];
+          state.turnMetrics = [];
+          el.chatMessages.innerHTML = "";
+          el.chatMessages.appendChild(el.emptyChatState);
+          el.emptyChatState.hidden = false;
+          el.metricTtft.textContent = "—";
+          el.metricTotalTime.textContent = "—";
+          el.metricTps.textContent = "—";
+          el.metricInputTokens.textContent = "—";
+          el.metricReasoningTokens.textContent = "not reported";
+          el.metricOutputTokens.textContent = "—";
+          el.metricTotalTokens.textContent = "—";
+          renderTokenChart();
+        });
+
+        // Composer submit / stop / presets / shortcuts
+        el.composerForm.addEventListener("submit", (e) => {
+          e.preventDefault();
+          if (!state.isStreaming) {
+            handleSubmit();
+          }
+        });
+
+        el.submitBtn.addEventListener("click", () => {
+          if (state.isStreaming) {
+            stopActiveStreams();
+          }
+        });
+
+        el.promptInput.addEventListener("input", runPromptAnalysis);
+
+        document.addEventListener("keydown", (e) => {
+          if (e.key === "Escape") {
+            if (el.codeModalBackdrop.classList.contains("open")) {
+              closeCodeModal();
+            } else if (state.isStreaming) {
+              stopActiveStreams();
+            }
+          }
+        });
+
+        el.promptInput.addEventListener("keydown", (e) => {
+          if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+            e.preventDefault();
+            if (!state.isStreaming) {
+              handleSubmit();
+            }
+          }
+        });
+
+        document.querySelectorAll(".preset-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const key = btn.getAttribute("data-preset");
+            if (PRESETS[key]) {
+              el.promptInput.value = PRESETS[key];
+              runPromptAnalysis();
+              el.promptInput.focus();
+            }
+          });
+        });
+
+        // Code modal controls
+        el.viewCodeBtn.addEventListener("click", openCodeModal);
+        el.closeCodeModalBtn.addEventListener("click", closeCodeModal);
+        el.codeModalBackdrop.addEventListener("click", (e) => {
+          if (e.target === el.codeModalBackdrop) {
+            closeCodeModal();
+          }
+        });
+
+        document.querySelectorAll(".tab-btn").forEach((tab) => {
+          tab.addEventListener("click", () => {
+            document.querySelectorAll(".tab-btn").forEach((t) => {
+              t.classList.remove("active");
+              t.setAttribute("aria-selected", "false");
+            });
+            tab.classList.add("active");
+            tab.setAttribute("aria-selected", "true");
+            state.activeCodeTab = tab.getAttribute("data-lang");
+            renderCodeModal();
+          });
+        });
+
+        el.copyCodeModalBtn.addEventListener("click", async () => {
+          try {
+            await navigator.clipboard.writeText(el.codeModalContent.textContent);
+            el.copyCodeModalBtn.textContent = "Copied!";
+            setTimeout(() => {
+              el.copyCodeModalBtn.textContent = "Copy code";
+            }, 1500);
+          } catch (_err) {
+            el.copyCodeModalBtn.textContent = "Copy failed";
+          }
+        });
+      }
+
+      function init() {
+        populateModelDropdown(FALLBACK_MODELS, "Default list");
+
+        // Restore session key only from sessionStorage (never localStorage)
+        const savedKey = sessionStorage.getItem(SESSION_KEY_STORAGE);
+        if (savedKey) {
+          state.apiKey = savedKey;
+          el.apiKeyInput.value = savedKey;
+          el.rememberKeyCheckbox.checked = true;
+          fetchGroqModels(savedKey);
+        }
+
+        updateKeyStatusUI();
+        el.promptInput.value = PRESETS.fewShot;
+        runPromptAnalysis();
+        bindEvents();
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
